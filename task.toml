@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "packerr/packing-logic-defects"
+description = "Packerr is a subscription box packing app whose weight and value logic don't actually hold up. An item that brings a box exactly up to its weight limit is rejected, because the comparison used should treat filling the limit exactly as valid, not as exceeding it. A box value like $19.99 drops a cent because the cent conversion uses Math.floor instead of proper rounding, and floating-point representation can land just under the intended integer. A removed item's weight keeps counting toward the box's current weight instead of being excluded once it's removed, deleting a box silently does nothing because the route compares a string ID against a numeric one, adding an item through the UI doesn't refresh the weight counter until the page is manually reloaded even though the item is added successfully on the backend, rapidly double-clicking an item in the catalog dropdown logs it twice, and the item dropdown gets hidden behind a sibling box card because giving every card the same z-index creates a stacking context that traps the dropdown beneath the next card in the list."
+authors = [{ name = "Morgan Ellis" }]
+keywords = ["react", "express", "inventory", "full-stack", "boundary-condition", "floating-point", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "packerr"
+base_commit = "e8e33e982ef90fe3d372145ab0f5384e2f68b490"
+fail_to_pass_count = 7
+pass_to_pass_count = 2
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]

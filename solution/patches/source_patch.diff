@@ -1,0 +1,104 @@
+diff --git a/backend/server.js b/backend/server.js
+index 6be0753..7eae0af 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -15,20 +15,19 @@ function findBox(id) {
+   return boxes.find((b) => b.id === id) || null;
+ }
+ 
++/**
++ * Enrich a box with its current weight and total value, computed from
++ * its active (non-removed) items.
++ */
+ function enrichBox(box) {
+-  let currentWeight = 0;
+-  let totalValue = 0;
+-  box.items.forEach((item) => {
+-    currentWeight += item.weight;
+-    if (!item.removed) {
+-      totalValue += Math.floor(item.price * 100) / 100;
+-    }
+-  });
++  const active = box.items.filter((i) => !i.removed);
++  const currentWeight = active.reduce((sum, i) => sum + i.weight, 0);
++  const totalValue = active.reduce((sum, i) => sum + Math.round(i.price * 100) / 100, 0);
+   return {
+     ...box,
+     currentWeight: Math.round(currentWeight * 100) / 100,
+     totalValue: Math.round(totalValue * 100) / 100,
+-    items: box.items.filter((i) => !i.removed)
++    items: active
+   };
+ }
+ 
+@@ -52,7 +51,7 @@ app.post('/api/boxes', (req, res) => {
+ });
+ 
+ app.delete('/api/boxes/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const index = boxes.findIndex((b) => b.id === id);
+   if (index === -1) {
+     return res.status(404).json({ error: `no box with id ${id}` });
+@@ -75,7 +74,10 @@ app.post('/api/boxes/:id/items', (req, res) => {
+   }
+ 
+   const currentWeight = box.items.filter((i) => !i.removed).reduce((sum, i) => sum + i.weight, 0);
+-  if (currentWeight + weight >= box.weightLimit) {
++  // Adding an item that brings the box up to exactly its weight limit
++  // must succeed -- only an item that would push it past the limit
++  // should be rejected.
++  if (currentWeight + weight > box.weightLimit) {
+     return res.status(400).json({ error: 'this item would exceed the box weight limit' });
+   }
+ 
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index 038a538..f44dd8c 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -33,7 +33,6 @@ body {
+ 
+ .box-card {
+   position: relative;
+-  z-index: 1;
+   background: white;
+   border-radius: 6px;
+   padding: 20px;
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index ee2ab28..7389376 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,4 +1,4 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+@@ -10,8 +10,16 @@ const CATALOG = [
+ ];
+ 
+ function BoxCard({ box, activeDropdown, onToggleDropdown, onDelete, onAddItem, onRemoveItem }) {
++  const isAddingRef = useRef(false);
++
+   async function handleAdd(product) {
+-    await onAddItem(box.id, product);
++    if (isAddingRef.current) return;
++    isAddingRef.current = true;
++    try {
++      await onAddItem(box.id, product);
++    } finally {
++      isAddingRef.current = false;
++    }
+   }
+ 
+   return (
+@@ -115,6 +123,9 @@ export default function App() {
+     try {
+       await api.addItem(boxId, product);
+       setActiveDropdown(null);
++      // The box's weight and value both change when an item is added, so
++      // the whole box list is refreshed after it.
++      await fetchBoxes();
+     } catch (err) {
+       setError(err.message);
+     }
